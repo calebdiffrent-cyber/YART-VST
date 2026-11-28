@@ -1,0 +1,35 @@
+name: Build YART VST3 (Windows)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out YART
+        uses: actions/checkout@v4
+
+      - name: Configure with JUCE
+        run: cmake -S . -B build -DYART_FETCH_JUCE=ON -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build VST3
+        run: cmake --build build --config Release --parallel
+
+      - name: Package plugin
+        shell: pwsh
+        run: |
+          $plugin = "build/YART_artefacts/Release/VST3/YART.vst3"
+          if (!(Test-Path $plugin)) {
+            Get-ChildItem -Path build -Recurse -Filter "*.vst3" | Format-List FullName
+            throw "YART.vst3 was not produced. Check the build log."
+          }
+          Compress-Archive -Path $plugin -DestinationPath "YART-Windows-VST3.zip" -Force
+
+      - name: Upload finished VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: YART-Windows-VST3
+          path: YART-Windows-VST3.zip
+          if-no-files-found: error
+          retention-days: 14
